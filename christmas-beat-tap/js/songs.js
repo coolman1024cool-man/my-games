@@ -38,7 +38,12 @@ function shiftSection(section, offsetBeats, mirrorLanes = false) {
  * 依主旋律、低音模式、和弦進行與鼓組風格建立完整多聲部譜面
  */
 function buildNotes(rawMelody, bassPattern, totalBeats, beatsPerBar, options = {}) {
-  const { chordPattern = null, drumStyle = 'festive' } = options;
+  const {
+    chordPattern = null,
+    drumStyle = 'festive',
+    finalBass = 'C3',
+    finalChord = ['C4', 'E4', 'G4', 'C5'],
+  } = options;
 
   const melody = rawMelody
     .filter(([beat]) => beat < totalBeats)
@@ -49,8 +54,16 @@ function buildNotes(rawMelody, bassPattern, totalBeats, beatsPerBar, options = {
       lane,
     }));
 
+  const finalBarStart = totalBeats - beatsPerBar;
+  const sustainDur = Math.max(1.5, beatsPerBar - 0.2);
+
   const bass = [];
   for (let barStart = 0; barStart < totalBeats; barStart += beatsPerBar) {
+    if (barStart >= finalBarStart) {
+      // 最後一小節定格在主音長根音，不再跑循環律動
+      bass.push({ beat: barStart, note: finalBass, dur: sustainDur });
+      continue;
+    }
     const barIndex = Math.floor(barStart / beatsPerBar);
     for (const [offset, note, dur] of bassPattern(barIndex)) {
       if (barStart + offset < totalBeats) {
@@ -62,6 +75,11 @@ function buildNotes(rawMelody, bassPattern, totalBeats, beatsPerBar, options = {
   const chords = [];
   if (chordPattern) {
     for (let barStart = 0; barStart < totalBeats; barStart += beatsPerBar) {
+      if (barStart >= finalBarStart) {
+        // 最後一小節定格在飽滿主和弦讓尾韻自然延伸
+        chords.push({ beat: barStart, notes: finalChord, dur: sustainDur });
+        continue;
+      }
       const barIndex = Math.floor(barStart / beatsPerBar);
       for (const [offset, notes, dur] of chordPattern(barIndex)) {
         if (barStart + offset < totalBeats) {
@@ -71,7 +89,7 @@ function buildNotes(rawMelody, bassPattern, totalBeats, beatsPerBar, options = {
     }
   }
 
-  const drums = buildDrums(totalBeats, beatsPerBar, drumStyle);
+  const drums = buildDrums(totalBeats, beatsPerBar, drumStyle, finalBarStart);
 
   // 互動方塊對齊主旋律節拍點，讓玩家按下去時真正踩在旋律與鼓點上
   const tiles = melody.map((m, idx) => ({
@@ -84,9 +102,17 @@ function buildNotes(rawMelody, bassPattern, totalBeats, beatsPerBar, options = {
   return { melody, bass, chords, drums, tiles };
 }
 
-function buildDrums(totalBeats, beatsPerBar, style) {
+function buildDrums(totalBeats, beatsPerBar, style, finalBarStart) {
   const drums = [];
   for (let b = 0; b < totalBeats; b += 0.5) {
+    // 最後一小節只在第 1 拍打一下大鼓收尾，其餘鼓點靜音讓音樂自然落幕
+    if (b >= finalBarStart) {
+      if (b === finalBarStart) {
+        drums.push({ beat: b, type: 'kick' });
+      }
+      continue;
+    }
+
     const inBar = Number((b % beatsPerBar).toFixed(2));
 
     if (style === 'edm') {
@@ -259,7 +285,8 @@ const wishMelody = [
   [123, 'E5', 0.9, 2], [124, 'D5', 0.9, 1], [125, 'C5', 0.9, 0],
   [126, 'D5', 0.9, 1], [127, 'G5', 0.9, 3], [128, 'B4', 0.9, 2],
   [129, 'C5', 0.9, 1], [130, 'E5', 0.9, 2], [131, 'G5', 0.9, 3],
-  [132, 'C6', 2.8, 3], [135, 'C5', 2.8, 1],
+  [132, 'D5', 0.9, 1], [133, 'G5', 0.9, 3], [134, 'B4', 0.9, 2],
+  [135, 'C5', 2.8, 1],
 ];
 
 const wishBass = (bar) => {
@@ -318,7 +345,8 @@ const twinkleOutro = [
   [96, 'G5', 0.65, 3], [96.75, 'E5', 0.65, 2], [97.5, 'C5', 0.45, 0], [98, 'D5', 0.9, 1], [99, 'F5', 0.9, 2],
   [100, 'E5', 0.65, 1], [100.75, 'D5', 0.65, 0], [101.5, 'C5', 0.45, 1], [102, 'G5', 1.7, 3],
   [104, 'A5', 0.9, 3], [105, 'G5', 0.9, 2], [106, 'F5', 0.9, 1], [107, 'D5', 0.9, 0],
-  [108, 'E5', 0.9, 2], [109, 'G5', 0.9, 3], [110, 'C6', 1.9, 3],
+  [108, 'E5', 0.9, 2], [109, 'G5', 0.9, 3], [110, 'F5', 0.9, 2], [111, 'D5', 0.9, 1],
+  [112, 'C6', 3.8, 3],
 ];
 
 const twinkleJazzMelody = [
@@ -416,7 +444,7 @@ const pixelHeroMelody = [
   [131, 'D5', 0.9, 1], [132, 'E5', 0.45, 2], [132.5, 'G5', 0.45, 3], [133, 'A5', 0.9, 3],
   [134, 'B5', 0.9, 2], [135, 'G5', 0.9, 1],
   [136, 'F5', 0.45, 2], [136.5, 'E5', 0.45, 1], [137, 'D5', 0.9, 0], [138, 'G5', 0.9, 3],
-  [139, 'B5', 0.9, 2], [140, 'C6', 1.8, 3], [142, 'C6', 1.8, 3],
+  [139, 'B5', 0.9, 2], [140, 'C6', 3.8, 3],
 ];
 
 const pixelHeroBass = (bar) => {
@@ -486,7 +514,8 @@ const neonRunnerMelody = [
   ...shiftSection(neonDrop, 112),
   [128, 'A5', 0.45, 3], [128.5, 'G5', 0.45, 2], [129, 'E5', 0.45, 1], [129.5, 'C5', 0.45, 0],
   [130, 'D5', 0.9, 1], [131, 'E5', 0.9, 2],
-  [132, 'G5', 0.9, 3], [133, 'E5', 0.9, 2], [134, 'A5', 1.9, 3],
+  [132, 'E5', 0.9, 1], [133, 'G#5', 0.9, 2], [134, 'B5', 0.9, 3], [135, 'E5', 0.9, 2],
+  [136, 'A5', 3.8, 3],
 ];
 
 const neonRunnerBass = (bar) => {
@@ -562,7 +591,8 @@ const canonFinale = [
   [96, 'C5', 0.45, 0], [96.5, 'E5', 0.45, 1], [97, 'G5', 0.45, 2], [97.5, 'C6', 0.45, 3],
   [98, 'B5', 0.9, 2], [99, 'G5', 0.9, 1],
   [100, 'A5', 0.9, 3], [101, 'E5', 0.9, 2], [102, 'G5', 0.9, 3], [103, 'D5', 0.9, 1],
-  [104, 'F5', 0.9, 2], [105, 'D5', 0.9, 1], [106, 'C5', 1.9, 0],
+  [104, 'F5', 0.9, 2], [105, 'E5', 0.9, 1], [106, 'D5', 0.9, 1], [107, 'B4', 0.9, 0],
+  [108, 'C5', 3.8, 0],
 ];
 
 const canonSparkMelody = [
@@ -632,7 +662,8 @@ const islandOutro = [
   [108, 'F5', 0.9, 1], [109, 'D5', 0.9, 0], [110, 'C5', 1.7, 0],
 
   [112, 'E5', 0.9, 1], [113, 'G5', 0.9, 2], [114, 'A5', 0.9, 3], [115, 'G5', 0.9, 2],
-  [116, 'F5', 0.9, 1], [117, 'D5', 0.9, 0], [118, 'C5', 1.9, 1],
+  [116, 'F5', 0.9, 1], [117, 'E5', 0.9, 2], [118, 'D5', 0.9, 1], [119, 'G5', 0.9, 3],
+  [120, 'C5', 3.8, 0],
 ];
 
 const islandBreezeMelody = [
@@ -783,11 +814,13 @@ export const SONGS = [
     bassStyle: 'warm',
     bpm: 112,
     leadInBeats: 4,
-    totalBeats: 112,
+    totalBeats: 116,
     passRatio: 0.6,
-    ...buildNotes(twinkleJazzMelody, twinkleJazzBass, 112, 4, {
+    ...buildNotes(twinkleJazzMelody, twinkleJazzBass, 116, 4, {
       chordPattern: twinkleJazzChords,
       drumStyle: 'pop',
+      finalBass: 'C3',
+      finalChord: ['C4', 'E4', 'G4', 'B4'],
     }),
   },
   {
@@ -815,11 +848,13 @@ export const SONGS = [
     bassStyle: 'punch',
     bpm: 134,
     leadInBeats: 4,
-    totalBeats: 136,
+    totalBeats: 140,
     passRatio: 0.6,
-    ...buildNotes(neonRunnerMelody, neonRunnerBass, 136, 4, {
+    ...buildNotes(neonRunnerMelody, neonRunnerBass, 140, 4, {
       chordPattern: neonRunnerChords,
       drumStyle: 'edm',
+      finalBass: 'A2',
+      finalChord: ['A3', 'C4', 'E4', 'A4'],
     }),
   },
   {
@@ -831,11 +866,13 @@ export const SONGS = [
     bassStyle: 'warm',
     bpm: 108,
     leadInBeats: 4,
-    totalBeats: 108,
+    totalBeats: 112,
     passRatio: 0.6,
-    ...buildNotes(canonSparkMelody, canonSparkBass, 108, 4, {
+    ...buildNotes(canonSparkMelody, canonSparkBass, 112, 4, {
       chordPattern: canonSparkChords,
       drumStyle: 'pop',
+      finalBass: 'C3',
+      finalChord: ['C4', 'E4', 'G4', 'C5'],
     }),
   },
   {
@@ -847,11 +884,13 @@ export const SONGS = [
     bassStyle: 'warm',
     bpm: 120,
     leadInBeats: 4,
-    totalBeats: 120,
+    totalBeats: 124,
     passRatio: 0.6,
-    ...buildNotes(islandBreezeMelody, islandBreezeBass, 120, 4, {
+    ...buildNotes(islandBreezeMelody, islandBreezeBass, 124, 4, {
       chordPattern: islandBreezeChords,
       drumStyle: 'pop',
+      finalBass: 'C3',
+      finalChord: ['C4', 'E4', 'G4', 'B4'],
     }),
   },
   {
