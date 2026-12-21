@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#15803d" />
+  <title>歡樂打地鼠 | Whack-a-Mole</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 頂部 HUD 狀態列 -->
+    <header id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-badge">
+          <span class="label">剩餘時間</span>
+          <span id="hud-time" class="value">45s</span>
+        </div>
+        <div class="hud-badge combo-badge">
+          <span class="label">連擊</span>
+          <span id="hud-combo" class="value">0</span>
+        </div>
+        <div class="hud-score-box">
+          <span class="label">目前積分</span>
+          <span id="hud-score" class="value">0</span>
+        </div>
+        <button id="btn-bgm" class="icon-btn" aria-label="背景音樂開關">🔊</button>
+        <button id="btn-pause" class="icon-btn" aria-label="暫停">⏸</button>
+      </div>
+      <div class="time-bar-wrap">
+        <div id="time-progress" class="time-bar-fill"></div>
+      </div>
+    </header>
+
+    <!-- 遊戲主草地舞台 -->
+    <main id="stage-area">
+      <div id="board" class="board" aria-label="打地鼠遊戲盤面"></div>
+    </main>
+
+    <!-- 炸彈爆炸全螢幕紅光閃爍層 -->
+    <div id="bomb-flash" class="bomb-flash hidden"></div>
+
+    <!-- 3-2-1 倒數覆蓋層 -->
+    <div id="countdown-overlay" class="countdown-overlay hidden">
+      <div class="countdown-circle">
+        <span id="countdown-number">3</span>
+        <small id="countdown-text">準備打地鼠！</small>
+      </div>
+    </div>
+
+    <!-- 主選單覆蓋層 -->
+    <section id="screen-menu" class="overlay">
+      <div class="card menu-card">
+        <div class="tag-pill">🌱 親子同樂版</div>
+        <h1>歡樂打地鼠</h1>
+        <p class="subtitle">選擇適合的年齡速度與洞口盤面，看到可愛地鼠探頭就快點敲下去！</p>
+
+        <div class="menu-options">
+          <div class="option-group">
+            <span class="option-label">年齡／速度難度</span>
+            <div class="segmented-grid cols-3" id="difficulty-selector">
+              <button type="button" class="seg-btn active" data-difficulty="kids_3_5">
+                <span class="seg-title">🐣 3–5 歲</span>
+                <span class="seg-sub">初級・慢速無炸彈</span>
+              </button>
+              <button type="button" class="seg-btn" data-difficulty="kids_5_8">
+                <span class="seg-title">🌟 5–8 歲</span>
+                <span class="seg-sub">中級・金鼠登場</span>
+              </button>
+              <button type="button" class="seg-btn" data-difficulty="adult">
+                <span class="seg-title">🔥 成人</span>
+                <span class="seg-sub">進階・極速挑戰</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="option-group">
+            <span class="option-label">洞口盤面大小（可自由搭配）</span>
+            <div class="segmented-grid cols-4" id="grid-selector">
+              <button type="button" class="seg-btn active" data-grid="2">2×2</button>
+              <button type="button" class="seg-btn" data-grid="3">3×3</button>
+              <button type="button" class="seg-btn" data-grid="4">4×4</button>
+              <button type="button" class="seg-btn" data-grid="5">5×5</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="best-score-banner">
+          <span>🏆 此組合最高紀錄：</span>
+          <strong id="menu-best-score">0 分</strong>
+        </div>
+
+        <button id="btn-start" class="btn btn-primary btn-start">🔨 開始遊戲！</button>
+
+        <p class="hint-text">提示：🐹 普通地鼠 +10 ｜ 👑 金色地鼠 +30 ｜ 💣 炸彈別點喔</p>
+      </div>
+    </section>
+
+    <!-- 結算覆蓋層 -->
+    <section id="screen-result" class="overlay hidden">
+      <div class="card result-card">
+        <div id="result-stars" class="result-stars">⭐⭐⭐</div>
+        <h2 id="result-title">太棒了！</h2>
+        <p id="result-desc" class="subtitle"></p>
+
+        <div class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-label">本局總分</span>
+            <span id="stat-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">最高紀錄</span>
+            <span id="stat-best" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">敲中次數</span>
+            <span id="stat-hits" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">最高連擊</span>
+            <span id="stat-combo" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="action-buttons">
+          <button id="btn-retry" class="btn btn-primary">🔨 再玩一次</button>
+          <button id="btn-back-menu" class="btn btn-ghost">返回選單換難度</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 暫停覆蓋層 -->
+    <section id="screen-pause" class="overlay hidden">
+      <div class="card pause-card">
+        <h2>遊戲暫停</h2>
+        <div class="action-buttons">
+          <button id="btn-resume" class="btn btn-primary">繼續遊戲</button>
+          <button id="btn-pause-retry" class="btn btn-secondary">重新開始</button>
+          <button id="btn-pause-menu" class="btn btn-ghost">返回選單</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
