@@ -254,6 +254,7 @@ class RhythmGame {
       card.className = 'song-card';
       card.innerHTML = `
         <div class="song-info">
+          ${song.styleTag ? `<span class="song-style-tag">${song.styleTag}</span>` : ''}
           <h3>${song.title}</h3>
           <p>${song.subtitle} · ${effectiveBpm} BPM (${preset.baseSpeed.toFixed(2)}x) · ${stageTiles.length} 個方塊</p>
         </div>

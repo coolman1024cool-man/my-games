@@ -2,12 +2,16 @@ import { NOTE_FREQ } from './songs.js';
 
 /**
  * Web Audio API 多聲部合成器與高精度排程引擎
- * 特點：透過調整拍長來加速（Playback Speed），音符頻率（Hz）維持不變，達成「加速不變調」。
+ * 支援多樂器音色預設（bell / epiano / marimba / chiptune / synth / strings）、
+ * 主輸出動態壓縮（防破音）與立體聲空間殘響（Delay FX），
+ * 並透過調整拍長來加速，確保「加速不變調」。
  */
 export class RhythmAudioEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
+    this.compressor = null;
+    this.fxSend = null;
     this.noiseBuffer = null;
 
     this.song = null;
@@ -19,6 +23,7 @@ export class RhythmAudioEngine {
     this.pausedSongTime = 0;
 
     this.melodyIdx = 0;
+    this.chordIdx = 0;
     this.bassIdx = 0;
     this.drumIdx = 0;
     this.scheduleTimer = null;
@@ -31,9 +36,41 @@ export class RhythmAudioEngine {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AudioCtx();
+
+      // 主輸出動態壓縮器，避免多聲部同時發聲時破音
+      this.compressor = this.ctx.createDynamicsCompressor();
+      this.compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
+      this.compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+      this.compressor.ratio.setValueAtTime(4, this.ctx.currentTime);
+      this.compressor.attack.setValueAtTime(0.005, this.ctx.currentTime);
+      this.compressor.release.setValueAtTime(0.15, this.ctx.currentTime);
+
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.7;
-      this.masterGain.connect(this.ctx.destination);
+      this.masterGain.gain.value = 0.78;
+
+      this.masterGain.connect(this.compressor);
+      this.compressor.connect(this.ctx.destination);
+
+      // 建立立體聲空間延遲殘響匯流排（Stereo Delay FX）
+      this.fxSend = this.ctx.createGain();
+      this.fxSend.gain.value = 0.24;
+
+      const delay = this.ctx.createDelay(1.0);
+      delay.delayTime.value = 0.21;
+
+      const feedback = this.ctx.createGain();
+      feedback.gain.value = 0.26;
+
+      const wetFilter = this.ctx.createBiquadFilter();
+      wetFilter.type = 'lowpass';
+      wetFilter.frequency.value = 2600;
+
+      this.fxSend.connect(delay);
+      delay.connect(wetFilter);
+      wetFilter.connect(feedback);
+      feedback.connect(delay);
+      wetFilter.connect(this.masterGain);
+
       this.noiseBuffer = this._createNoiseBuffer();
     }
     if (this.ctx.state === 'suspended') {
@@ -42,7 +79,7 @@ export class RhythmAudioEngine {
   }
 
   _createNoiseBuffer() {
-    const bufferSize = this.ctx.sampleRate * 0.25;
+    const bufferSize = this.ctx.sampleRate * 0.3;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
@@ -72,13 +109,14 @@ export class RhythmAudioEngine {
     this.isPaused = false;
 
     this.melodyIdx = 0;
+    this.chordIdx = 0;
     this.bassIdx = 0;
     this.drumIdx = 0;
 
     const leadInSeconds = song.leadInBeats * this.getBeatDuration();
     this.songStartAudioTime = this.ctx.currentTime + leadInSeconds;
 
-    // 排程前奏預備拍（4、3、2、1 節拍提示音，讓玩家知道何時開始）
+    // 排程前奏預備拍（節拍提示音，讓玩家知道何時開始）
     const beatDur = this.getBeatDuration();
     for (let i = 0; i < song.leadInBeats; i++) {
       const clickTime = this.ctx.currentTime + i * beatDur;
@@ -134,15 +172,28 @@ export class RhythmAudioEngine {
     const lookAhead = 0.14; // 預先排程 140ms 內的音符，確保零卡頓
     const beatDur = this.getBeatDuration();
     const horizon = this.ctx.currentTime + lookAhead;
+    const instrument = this.song.instrument || 'bell';
+    const bassStyle = this.song.bassStyle || 'warm';
 
     while (this.melodyIdx < this.song.melody.length) {
       const m = this.song.melody[this.melodyIdx];
       const t = this.songStartAudioTime + m.beat * beatDur;
       if (t > horizon) break;
       if (t >= this.ctx.currentTime - 0.05) {
-        this._playBellLead(NOTE_FREQ[m.note], t, m.dur * beatDur);
+        this._playLeadNote(NOTE_FREQ[m.note], t, m.dur * beatDur, instrument);
       }
       this.melodyIdx++;
+    }
+
+    const chords = this.song.chords || [];
+    while (this.chordIdx < chords.length) {
+      const c = chords[this.chordIdx];
+      const t = this.songStartAudioTime + c.beat * beatDur;
+      if (t > horizon) break;
+      if (t >= this.ctx.currentTime - 0.05) {
+        this._playChord(c.notes, t, c.dur * beatDur, instrument);
+      }
+      this.chordIdx++;
     }
 
     while (this.bassIdx < this.song.bass.length) {
@@ -150,7 +201,7 @@ export class RhythmAudioEngine {
       const t = this.songStartAudioTime + b.beat * beatDur;
       if (t > horizon) break;
       if (t >= this.ctx.currentTime - 0.05) {
-        this._playBass(NOTE_FREQ[b.note], t, b.dur * beatDur);
+        this._playBass(NOTE_FREQ[b.note], t, b.dur * beatDur, bassStyle);
       }
       this.bassIdx++;
     }
@@ -166,8 +217,47 @@ export class RhythmAudioEngine {
     }
   }
 
-  _playBellLead(freq, time, dur) {
+  /**
+   * 依曲風選擇主奏樂器音色
+   */
+  _playLeadNote(freq, time, dur, instrument) {
     if (!freq) return;
+    const safeDur = Math.max(0.08, dur);
+
+    switch (instrument) {
+      case 'epiano':
+        this._synthEPiano(freq, time, safeDur);
+        break;
+      case 'marimba':
+        this._synthMarimba(freq, time, safeDur);
+        break;
+      case 'chiptune':
+        this._synthChiptune(freq, time, safeDur);
+        break;
+      case 'synth':
+        this._synthLead(freq, time, safeDur);
+        break;
+      case 'strings':
+        this._synthStrings(freq, time, safeDur);
+        break;
+      case 'bell':
+      default:
+        this._synthBell(freq, time, safeDur);
+        break;
+    }
+  }
+
+  _connectWithFX(node, wetLevel = 0.25) {
+    node.connect(this.masterGain);
+    if (this.fxSend && wetLevel > 0) {
+      const sendGain = this.ctx.createGain();
+      sendGain.gain.value = wetLevel;
+      node.connect(sendGain);
+      sendGain.connect(this.fxSend);
+    }
+  }
+
+  _synthBell(freq, time, dur) {
     const osc1 = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -175,50 +265,258 @@ export class RhythmAudioEngine {
     osc1.type = 'triangle';
     osc2.type = 'sine';
     osc1.frequency.setValueAtTime(freq, time);
-    osc2.frequency.setValueAtTime(freq * 2, time); // 泛音讓音色像聖誕鐘琴
+    osc2.frequency.setValueAtTime(freq * 2, time);
 
     const g2 = this.ctx.createGain();
-    g2.gain.setValueAtTime(0.22, time);
+    g2.gain.setValueAtTime(0.24, time);
 
     gain.gain.setValueAtTime(0.001, time);
     gain.gain.linearRampToValueAtTime(0.28, time + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + Math.max(0.08, dur));
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.06);
 
     osc1.connect(gain);
     osc2.connect(g2);
     g2.connect(gain);
-    gain.connect(this.masterGain);
+    this._connectWithFX(gain, 0.3);
 
     osc1.start(time);
     osc2.start(time);
-    osc1.stop(time + dur + 0.04);
-    osc2.stop(time + dur + 0.04);
+    osc1.stop(time + dur + 0.08);
+    osc2.stop(time + dur + 0.08);
   }
 
-  _playBass(freq, time, dur) {
-    if (!freq) return;
-    const osc = this.ctx.createOscillator();
+  _synthEPiano(freq, time, dur) {
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, time);
+
+    osc1.type = 'sine';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, time);
+    osc2.frequency.setValueAtTime(freq * 2, time);
+    osc2.detune.setValueAtTime(4, time);
+
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.22, time);
+    g2.gain.exponentialRampToValueAtTime(0.03, time + Math.min(0.25, dur));
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2800, time);
+    filter.frequency.exponentialRampToValueAtTime(950, time + dur);
 
     gain.gain.setValueAtTime(0.001, time);
-    gain.gain.linearRampToValueAtTime(0.24, time + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + Math.max(0.08, dur));
+    gain.gain.linearRampToValueAtTime(0.32, time + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.14);
 
-    osc.connect(gain);
-    gain.connect(this.masterGain);
+    osc1.connect(filter);
+    osc2.connect(g2);
+    g2.connect(filter);
+    filter.connect(gain);
+    this._connectWithFX(gain, 0.32);
+
+    osc1.start(time);
+    osc2.start(time);
+    osc1.stop(time + dur + 0.16);
+    osc2.stop(time + dur + 0.16);
+  }
+
+  _synthMarimba(freq, time, dur) {
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sine';
+    osc2.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, time);
+    osc2.frequency.setValueAtTime(freq * 4, time); // 木琴敲擊四倍泛音
+
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.26, time);
+    g2.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+
+    const decay = Math.min(dur + 0.05, 0.42);
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(0.34, time + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + decay);
+
+    osc1.connect(gain);
+    osc2.connect(g2);
+    g2.connect(gain);
+    this._connectWithFX(gain, 0.2);
+
+    osc1.start(time);
+    osc2.start(time);
+    osc1.stop(time + decay + 0.03);
+    osc2.stop(time + decay + 0.03);
+  }
+
+  _synthChiptune(freq, time, dur) {
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, time);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3400, time);
+
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(0.16, time + 0.005);
+    gain.gain.setValueAtTime(0.14, time + dur * 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.02);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    this._connectWithFX(gain, 0.12);
+
     osc.start(time);
     osc.stop(time + dur + 0.04);
+  }
+
+  _synthLead(freq, time, dur) {
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc2.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(freq, time);
+    osc2.frequency.setValueAtTime(freq, time);
+    osc1.detune.setValueAtTime(-9, time);
+    osc2.detune.setValueAtTime(9, time);
+
+    filter.type = 'lowpass';
+    filter.Q.value = 3.2;
+    filter.frequency.setValueAtTime(900, time);
+    filter.frequency.linearRampToValueAtTime(3600, time + 0.04);
+    filter.frequency.exponentialRampToValueAtTime(1200, time + dur);
+
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(0.17, time + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.08);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    this._connectWithFX(gain, 0.35);
+
+    osc1.start(time);
+    osc2.start(time);
+    osc1.stop(time + dur + 0.1);
+    osc2.stop(time + dur + 0.1);
+  }
+
+  _synthStrings(freq, time, dur) {
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, time);
+    osc2.frequency.setValueAtTime(freq, time);
+    osc1.detune.setValueAtTime(6, time);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2100, time);
+
+    const attack = Math.min(0.06, dur * 0.25);
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(0.19, time + attack);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur + 0.18);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    this._connectWithFX(gain, 0.42);
+
+    osc1.start(time);
+    osc2.start(time);
+    osc1.stop(time + dur + 0.2);
+    osc2.stop(time + dur + 0.2);
+  }
+
+  /**
+   * 柔和和弦鋪底（Chords / Pad）
+   */
+  _playChord(notes, time, dur, instrument) {
+    if (!notes || !notes.length) return;
+    const safeDur = Math.max(0.15, dur);
+    const wave = instrument === 'chiptune' ? 'square' : 'triangle';
+    const peak = instrument === 'chiptune' ? 0.038 : 0.055;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, time);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(peak, time + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + safeDur + 0.1);
+
+    filter.connect(gain);
+    this._connectWithFX(gain, 0.28);
+
+    for (const noteName of notes) {
+      const freq = NOTE_FREQ[noteName];
+      if (!freq) continue;
+      const osc = this.ctx.createOscillator();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, time);
+      osc.connect(filter);
+      osc.start(time);
+      osc.stop(time + safeDur + 0.12);
+    }
+  }
+
+  _playBass(freq, time, dur, bassStyle = 'warm') {
+    if (!freq) return;
+    const safeDur = Math.max(0.08, dur);
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    if (bassStyle === 'punch') {
+      const filter = this.ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, time);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(650, time);
+      filter.frequency.exponentialRampToValueAtTime(180, time + safeDur);
+
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(0.22, time + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + safeDur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+    } else {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, time);
+
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(0.25, time + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + safeDur);
+
+      osc.connect(gain);
+    }
+
+    gain.connect(this.masterGain);
+    osc.start(time);
+    osc.stop(time + safeDur + 0.04);
   }
 
   _playDrum(type, time) {
     if (type === 'kick') {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.frequency.setValueAtTime(135, time);
+      osc.frequency.setValueAtTime(140, time);
       osc.frequency.exponentialRampToValueAtTime(42, time + 0.12);
-      gain.gain.setValueAtTime(0.45, time);
+      gain.gain.setValueAtTime(0.46, time);
       gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
       osc.connect(gain);
       gain.connect(this.masterGain);
@@ -238,6 +536,21 @@ export class RhythmAudioEngine {
       gain.connect(this.masterGain);
       src.start(time);
       src.stop(time + 0.12);
+    } else if (type === 'clap') {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1800;
+      filter.Q.value = 1.4;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.22, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
+      src.connect(filter);
+      filter.connect(gain);
+      this._connectWithFX(gain, 0.25);
+      src.start(time);
+      src.stop(time + 0.14);
     } else {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
@@ -256,7 +569,7 @@ export class RhythmAudioEngine {
   }
 
   /**
-   * 玩家擊中或漏接時的即時回饋音效
+   * 玩家擊中時的即時回饋音效
    */
   playHitFeedback(isPerfect) {
     if (!this.ctx) return;

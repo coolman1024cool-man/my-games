@@ -1,4 +1,4 @@
-const CACHE_NAME = 'christmas-beat-tap-v1';
+const CACHE_NAME = 'christmas-beat-tap-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
