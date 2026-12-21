@@ -441,35 +441,55 @@ export class RhythmAudioEngine {
   }
 
   /**
-   * 柔和和弦鋪底（Chords / Pad）
+   * 飽滿多聲部和弦合成（支援長音 Pad、切分 Comping 與 8-bit 風格）
    */
   _playChord(notes, time, dur, instrument) {
     if (!notes || !notes.length) return;
-    const safeDur = Math.max(0.15, dur);
-    const wave = instrument === 'chiptune' ? 'square' : 'triangle';
-    const peak = instrument === 'chiptune' ? 0.038 : 0.055;
+    const safeDur = Math.max(0.08, dur);
+    const isChip = instrument === 'chiptune';
+    const isSynth = instrument === 'synth';
+
+    // 依聲部數量自動平衡音量，避免 4 音七和弦過大聲
+    const voiceScale = 3 / Math.max(3, notes.length);
+    const peak = (isChip ? 0.052 : isSynth ? 0.09 : 0.095) * voiceScale;
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1400, time);
+    filter.Q.value = isSynth ? 1.8 : 0.8;
+    filter.frequency.setValueAtTime(isSynth ? 2400 : 1950, time);
+    filter.frequency.exponentialRampToValueAtTime(900, time + safeDur + 0.08);
 
+    const attack = Math.min(0.04, safeDur * 0.25);
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.001, time);
-    gain.gain.linearRampToValueAtTime(peak, time + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + safeDur + 0.1);
+    gain.gain.linearRampToValueAtTime(peak, time + attack);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + safeDur + 0.14);
 
     filter.connect(gain);
-    this._connectWithFX(gain, 0.28);
+    this._connectWithFX(gain, isChip ? 0.16 : 0.36);
 
     for (const noteName of notes) {
       const freq = NOTE_FREQ[noteName];
       if (!freq) continue;
-      const osc = this.ctx.createOscillator();
-      osc.type = wave;
-      osc.frequency.setValueAtTime(freq, time);
-      osc.connect(filter);
-      osc.start(time);
-      osc.stop(time + safeDur + 0.12);
+
+      const osc1 = this.ctx.createOscillator();
+      osc1.type = isChip ? 'square' : isSynth ? 'sawtooth' : 'triangle';
+      osc1.frequency.setValueAtTime(freq, time);
+      osc1.detune.setValueAtTime(-6, time);
+      osc1.connect(filter);
+      osc1.start(time);
+      osc1.stop(time + safeDur + 0.16);
+
+      // 非 8-bit 時疊加第二層微失諧泛音，製造合唱般的厚實空間感
+      if (!isChip) {
+        const osc2 = this.ctx.createOscillator();
+        osc2.type = isSynth ? 'triangle' : 'sine';
+        osc2.frequency.setValueAtTime(freq, time);
+        osc2.detune.setValueAtTime(7, time);
+        osc2.connect(filter);
+        osc2.start(time);
+        osc2.stop(time + safeDur + 0.16);
+      }
     }
   }
 
