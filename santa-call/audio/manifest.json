@@ -1,0 +1,104 @@
+[
+  {
+    "id": "01_greeting",
+    "category": "core",
+    "label": "👋 開場打招呼",
+    "text": "呵呵呵…… 喂？請問是可愛的小朋友嗎？…… 這裡是北極的……聖誕老公公喔！…… 爸爸媽媽跟幼兒園的老師，都有寫信給我喔！…… 你現在，聽得到我的聲音嗎？",
+    "url": "./audio/01_greeting.mp3"
+  },
+  {
+    "id": "02_ask_wish",
+    "category": "core",
+    "label": "🎁 詢問聖誕願望",
+    "text": "呵呵呵，太好了！…… 那今年聖誕節，小朋友有沒有想要什麼禮物，或是什麼小願望呀？…… 可以慢慢跟聖誕老公公說喔。",
+    "url": "./audio/02_ask_wish.mp3"
+  },
+  {
+    "id": "habit_sleep",
+    "category": "habit",
+    "icon": "🌙",
+    "label": "早點刷牙睡覺",
+    "defaultChecked": true,
+    "text": "呵呵呵，聖誕老公公都記在北極的小本子裡囉！…… 不過你要跟我打勾勾約定好喔…… 晚上要早一點刷牙、早點上床睡覺，我跟馴鹿才會飛到你家送禮物喔！…… 做得到嗎？",
+    "url": "./audio/habit_sleep.mp3"
+  },
+  {
+    "id": "habit_veggie",
+    "category": "habit",
+    "icon": "🥦",
+    "label": "不挑食多吃蔬菜",
+    "defaultChecked": true,
+    "text": "呵呵呵，真是乖孩子！…… 小精靈有告訴我，多吃蔬菜和水果、吃飯不挑食的小朋友，身體會長得又高又壯喔！…… 你今天有沒有把青菜吃光光呀？",
+    "url": "./audio/habit_veggie.mp3"
+  },
+  {
+    "id": "habit_less_candy",
+    "category": "habit",
+    "icon": "🍬",
+    "label": "少吃餅乾和糖果",
+    "defaultChecked": false,
+    "text": "呵呵呵，對了…… 餅乾跟糖果雖然甜甜的，但是不能吃太多喔！…… 少吃甜食、多喝水，牙齒才會長得又白又漂亮！…… 好不好呀？",
+    "url": "./audio/habit_less_candy.mp3"
+  },
+  {
+    "id": "habit_dentist",
+    "category": "habit",
+    "icon": "🦷",
+    "label": "勇敢保護牙齒／看牙醫",
+    "defaultChecked": false,
+    "text": "呵呵呵，聽說你面對牙齒的事情都非常勇敢對不對？…… 不論是換牙齒還是去看牙醫，不哭鬧的小朋友最厲害了！…… 聖誕老公公要給你拍拍手喔！",
+    "url": "./audio/habit_dentist.mp3"
+  },
+  {
+    "id": "habit_eat_self",
+    "category": "habit",
+    "icon": "🍚",
+    "label": "自己乖乖吃飯",
+    "defaultChecked": false,
+    "text": "呵呵呵，還有喔…… 吃飯的時候要坐好、自己拿湯匙一口一口慢慢吃，不用大人追著餵，你就是最棒的大孩子囉！",
+    "url": "./audio/habit_eat_self.mp3"
+  },
+  {
+    "id": "habit_nap",
+    "category": "habit",
+    "icon": "🛌",
+    "label": "幼兒園乖乖睡午覺",
+    "defaultChecked": false,
+    "text": "呵呵呵，老師也有偷偷跟我說…… 在幼兒園睡午覺的時候，靜靜躺在小被被裡休息不吵鬧的小朋友，下午才會有滿滿的精神玩遊戲喔！",
+    "url": "./audio/habit_nap.mp3"
+  },
+  {
+    "id": "habit_tidy",
+    "category": "habit",
+    "icon": "🧸",
+    "label": "主動收拾玩具",
+    "defaultChecked": false,
+    "text": "呵呵呵，聖誕老公公最喜歡愛整潔的小朋友了！…… 玩完積木跟玩具以後，要記得自己把它們送回家收整齊喔，這樣小精靈看了也會很開心！",
+    "url": "./audio/habit_tidy.mp3"
+  },
+  {
+    "id": "habit_share",
+    "category": "habit",
+    "icon": "🤝",
+    "label": "友愛同學不搶玩具",
+    "defaultChecked": false,
+    "text": "呵呵呵，在學校跟同學一起玩的時候，要懂得輪流跟分享，不推人、也不搶玩具喔！…… 溫柔的小朋友大家都會很喜歡跟你當好朋友！",
+    "url": "./audio/habit_share.mp3"
+  },
+  {
+    "id": "habit_greeting",
+    "category": "habit",
+    "icon": "👋",
+    "label": "有禮貌主動打招呼",
+    "defaultChecked": true,
+    "text": "呵呵呵，還有一件很重要的事…… 看到老師、阿公阿嬤、叔叔阿姨等認識的親人，記得要微笑大聲地說聲好、有禮貌地打招呼喔！",
+    "url": "./audio/habit_greeting.mp3"
+  },
+  {
+    "id": "90_shy_encourage",
+    "category": "core",
+    "label": "✨ 溫暖稱讚",
+    "text": "呵呵呵，真的嗎？你講得真棒！…… 聖誕老公公和小精靈聽了都好開心喔！",
+    "url": "./audio/90_shy_encourage.mp3"
+  }
+]

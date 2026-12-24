@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#180c16" />
+  <title>北極來電｜幼兒園聖誕老公公專線</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="phone-shell">
+    <!-- 狀態 1：家長／師長設定畫面 -->
+    <section id="screen-setup" class="screen active">
+      <div class="setup-header">
+        <a href="../index.html" class="back-link">← 回遊戲大廳</a>
+        <div class="avatar-badge">🎅</div>
+        <h1>聖誕老公公來電專線</h1>
+        <p class="subtitle">幼兒園親子互動版・免費免登入・手機直接撥打</p>
+        <div id="pack-status-pill" class="status-pill checking">正在準備北極語音包…</div>
+      </div>
+
+      <div class="card">
+        <div class="field-col">
+          <label for="child-name">小朋友姓名／小名</label>
+          <input id="child-name" type="text" maxlength="12" placeholder="例如：小宇、晴晴、寶貝" />
+        </div>
+
+        <div class="field-row">
+          <label for="class-select">幼兒園班別</label>
+          <select id="class-select">
+            <option value="幼幼班">幼幼班</option>
+            <option value="小班" selected>小班</option>
+            <option value="中班">中班</option>
+            <option value="大班">大班</option>
+            <option value="太陽班">太陽班</option>
+            <option value="月亮班">月亮班</option>
+            <option value="星星班">星星班</option>
+            <option value="彩虹班">彩虹班</option>
+            <option value="__custom__">自訂班別名稱…</option>
+          </select>
+        </div>
+
+        <div id="custom-class-wrap" class="field-col hidden">
+          <label for="custom-class">自訂班別名稱</label>
+          <input id="custom-class" type="text" maxlength="12" placeholder="例如：企鵝班、櫻桃班" />
+        </div>
+
+        <div class="field-col">
+          <div class="field-row">
+            <label>希望聖誕老公公鼓勵的事（建議選 2～5 項）</label>
+            <span id="selected-count" class="count-badge">已選 3 項</span>
+          </div>
+          <div id="habit-grid" class="habit-grid">
+            <!-- 由 manifest.json 動態載入 -->
+          </div>
+        </div>
+
+        <div class="field-row">
+          <label for="ring-delay">按下啟動後幾秒響鈴</label>
+          <select id="ring-delay">
+            <option value="0">立即響鈴</option>
+            <option value="3" selected>3 秒後響鈴（方便交給孩子）</option>
+            <option value="5">5 秒後響鈴</option>
+          </select>
+        </div>
+
+        <div class="field-row toggle-row">
+          <label for="bgm-toggle">背景聖誕音樂盒與鈴鐺（極小聲）</label>
+          <input type="checkbox" id="bgm-toggle" checked />
+        </div>
+      </div>
+
+      <button id="btn-prepare-call" class="primary-btn" disabled>
+        📞 模擬聖誕老公公來電
+      </button>
+
+      <button id="btn-copy-share" class="secondary-btn" type="button">
+        🔗 複製班級設定分享連結（可傳給家長群組）
+      </button>
+    </section>
+
+    <!-- 狀態 2：來電響鈴畫面 -->
+    <section id="screen-ringing" class="screen">
+      <div class="caller-top">
+        <div class="caller-label">北極特快專線來電中…</div>
+        <div class="avatar-ring">
+          <div class="pulse-ring"></div>
+          <div class="pulse-ring delay"></div>
+          <div class="avatar-circle">🎅</div>
+        </div>
+        <h2 class="caller-name">聖誕老公公</h2>
+        <p class="caller-location">北極村・馴鹿雪橇總部 ❄️</p>
+        <div id="ringing-target" class="target-pill">致電給：小班・寶貝</div>
+      </div>
+
+      <div class="ringing-actions">
+        <button id="btn-decline" class="call-btn decline" aria-label="掛斷">
+          <span class="icon">📵</span>
+          <span class="btn-text">掛斷</span>
+        </button>
+        <button id="btn-accept" class="call-btn accept" aria-label="接聽">
+          <span class="icon">📞</span>
+          <span class="btn-text">接聽</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 狀態 3：通話中畫面 -->
+    <section id="screen-incall" class="screen">
+      <div class="incall-top">
+        <div class="incall-badge" id="call-state-text">正在接通北極…</div>
+        <div class="avatar-circle small">🎅</div>
+        <h2 class="caller-name">聖誕老公公</h2>
+        <div id="incall-target" class="incall-subtarget">小班・寶貝</div>
+        <div id="call-timer" class="call-timer">00:00</div>
+        <div class="wave-bars" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+
+      <!-- 即時字幕區（可隱藏更像真實通話） -->
+      <div id="transcript-box" class="transcript-box">
+        <div class="transcript-placeholder">接通後，對話字幕會顯示在這裡…</div>
+      </div>
+
+      <div class="incall-controls">
+        <button id="btn-mute" class="ctrl-btn">
+          <span>🎙️</span>
+          <small id="mute-label">麥克風開啟</small>
+        </button>
+        <button id="btn-toggle-captions" class="ctrl-btn">
+          <span>💬</span>
+          <small id="captions-label">隱藏字幕</small>
+        </button>
+        <button id="btn-hangup" class="call-btn decline small-hangup" aria-label="結束通話">
+          <span class="icon">📵</span>
+        </button>
+      </div>
+
+      <!-- 家長／師長暗中跳轉控制台 -->
+      <details class="coach-panel">
+        <summary>🤫 家長控制台（可手動切換話題或直接道別）</summary>
+        <div id="quick-jump-list" class="quick-prompts"></div>
+      </details>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
