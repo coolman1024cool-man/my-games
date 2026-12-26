@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b2d26" />
+  <title>紙寮窩｜抄紙與石輪節奏王</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <main class="card-frame">
+      <!-- 頂部功能列 -->
+      <div class="top-bar">
+        <a class="back-link" href="../index.html">← 回遊戲大廳</a>
+        <div class="top-actions">
+          <button id="btn-open-codex" class="icon-btn" type="button">📜 歷史圖鑑</button>
+          <button id="btn-sound" class="icon-btn" type="button">🔊 音效開</button>
+        </div>
+      </div>
+
+      <!-- 畫面 1：主選單與關卡選擇 -->
+      <section id="screen-menu" class="screen active">
+        <div class="hero">
+          <div class="hero-badge">🎋 新竹芎林 • 紙寮窩造紙文化</div>
+          <h1>抄紙與石輪節奏王</h1>
+          <p>化身百年客家造紙職人！掌握「石輪輾料」與「竹簾抄紙」節奏，挑戰計分關卡並解鎖紙寮窩歷史故事。</p>
+        </div>
+
+        <div class="stats-banner">
+          <div class="stat-box">
+            <div class="stat-label">累計最高總分</div>
+            <div id="stat-total-best" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">已通過關卡</div>
+            <div id="stat-cleared" class="stat-value">0 / 3</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">文化圖鑑</div>
+            <div id="stat-codex" class="stat-value">1 / 4</div>
+          </div>
+        </div>
+
+        <div id="level-list" class="level-list"></div>
+
+        <button id="btn-go-brief" class="btn-primary" type="button">進入關卡準備 →</button>
+      </section>
+
+      <!-- 畫面 2：關前職人筆記與目標說明 -->
+      <section id="screen-brief" class="screen">
+        <div class="hero">
+          <div class="hero-badge">🎯 關卡挑戰說明</div>
+          <h1 id="brief-title">第一關</h1>
+          <p id="brief-sub">關卡說明</p>
+        </div>
+
+        <div class="result-badge">
+          <strong id="brief-target">過關目標：1,000 分</strong>
+        </div>
+
+        <div id="brief-tip" class="knowledge-box"></div>
+
+        <button id="btn-start-game" class="btn-primary" type="button">🔥 立即開始挑戰</button>
+        <button id="btn-brief-back" class="btn-secondary" type="button">返回關卡選擇</button>
+      </section>
+
+      <!-- 畫面 3：遊戲主舞台 -->
+      <section id="screen-play" class="screen">
+        <div class="hud-grid">
+          <div class="hud-item">
+            <div class="hud-label">目前分數</div>
+            <div id="hud-score" class="hud-val score">0</div>
+          </div>
+          <div class="hud-item">
+            <div class="hud-label">過關目標</div>
+            <div id="hud-target" class="hud-val">1000</div>
+          </div>
+          <div class="hud-item">
+            <div class="hud-label">連擊</div>
+            <div id="hud-combo" class="hud-val combo">0x</div>
+          </div>
+          <div class="hud-item">
+            <div class="hud-label">剩餘時間</div>
+            <div id="hud-time" class="hud-val">30s</div>
+          </div>
+        </div>
+
+        <div class="goal-bar-wrap" aria-label="目標達成進度">
+          <div id="goal-bar-fill" class="goal-bar-fill"></div>
+        </div>
+
+        <div id="phase-banner" class="phase-banner">
+          <span>🐂 石輪輾料中</span>
+          <span>連擊倍率 ×1.0</span>
+        </div>
+
+        <div class="stage-wrap">
+          <canvas id="game-canvas"></canvas>
+        </div>
+
+        <div class="action-pad">
+          <button id="tap-action-btn" class="tap-btn" type="button">🪨 輾壓竹料！（空白鍵）</button>
+        </div>
+
+        <div class="btn-row">
+          <span class="tap-hint" style="align-self:center;">點擊畫面、按鈕或空白鍵皆可操作</span>
+          <button id="btn-quit-play" class="btn-secondary" type="button">結束本局</button>
+        </div>
+      </section>
+
+      <!-- 畫面 4：結算與文化知識加分題 -->
+      <section id="screen-result" class="screen">
+        <div class="hero">
+          <div class="hero-badge">📊 本局戰果結算</div>
+          <h1 id="result-title">關卡結算</h1>
+        </div>
+
+        <div class="result-badge">
+          <div class="big-score" id="result-score">0</div>
+          <div><span id="result-status" class="status-pill pass">恭喜過關</span></div>
+          <p id="result-stats" style="margin-top:0.5rem;font-size:0.84rem;color:var(--muted);"></p>
+        </div>
+
+        <div id="quiz-card" class="knowledge-box">
+          <strong id="quiz-question">文化加分題</strong>
+          <div id="quiz-options" class="quiz-options" style="margin-top:0.6rem;"></div>
+          <p id="quiz-feedback" style="margin-top:0.6rem;font-weight:700;"></p>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-retry" class="btn-secondary" type="button">再挑戰一次</button>
+          <button id="btn-back-menu" class="btn-primary" type="button">回關卡列表</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 紙寮窩歷史圖鑑彈窗 -->
+  <div id="codex-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="codex-heading">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 id="codex-heading">📜 紙寮窩歷史文化圖鑑</h3>
+        <button id="btn-close-codex" class="icon-btn" type="button">✕ 關閉</button>
+      </div>
+      <div id="codex-list" style="display:flex;flex-direction:column;gap:0.65rem;"></div>
+    </div>
+  </div>
+
+  <script src="./js/audio.js"></script>
+  <script src="./js/data.js"></script>
+  <script src="./js/game.js"></script>
+</body>
+</html>
